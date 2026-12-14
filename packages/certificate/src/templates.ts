@@ -59,7 +59,10 @@ export const Lk = (x: number, y: number, w: number): LockupItem => ({ id: newId(
 
 const SUN = 'asset:sun', BADGE = 'asset:badge', CAMPUS = 'asset:campus', SIG = 'asset:sig';
 
-const sigs = (c: string, t: number, cap: Item): Item[] => [Ln(110, 490, 170, c, t, { label: 'Signature line' }), Ln(562, 490, 170, c, t, { label: 'Date line' }), cap];
+const sigs = (c: string, t: number): Item[] => [
+  Ln(110, 490, 170, c, t, { label: 'Signature line' }),
+  Ln(562, 490, 170, c, t, { label: 'Signature line' }),
+];
 
 export const TEMPLATES: TemplateDef[] = [
   { id: 'classic', name: 'Classic Gold', tag: 'Formal', bg: '#FFFFFF', font: 'GreatVibes', size: 40, color: '#2A2A33', ink: '#1F2A44', build: () => [
@@ -68,14 +71,14 @@ export const TEMPLATES: TemplateDef[] = [
     Tx('Title', 'Certificate', 80, 40, 'Cinzel', '#1F2A44', { ls: 0.08 }), Tx('Subtitle', 'OF PARTICIPATION', 146, 11, 'Montserrat', '#8A7550', { ls: 0.35 }),
     Tx('Intro', 'This certificate is proudly presented to', 205, 13, 'PlayfairDisplay', '#4A4A55', { italic: true }), Nm(254, 40, 'GreatVibes', '#2A2A33'),
     Ln(241, 305, 360, '#B08D57', 0.84, { label: 'Name line' }), Tx('Body text', 'for active participation in', 319, 12, 'PlayfairDisplay', '#4A4A55'),
-    ...sigs('#B08D57', 0.84, Tx('Date caption', 'DATE OF ISSUE', 500, 8, 'Montserrat', '#8A7550', { ls: 0.2, cx: 647 })),
+    ...sigs('#B08D57', 0.84),
     Sh('Seal ring', 387, 446, 68, 68, { stroke: '#C9AE80', sw: 1.7, radius: 34 })] },
   { id: 'midnight', name: 'Midnight Navy', tag: 'Formal · Navy', bg: '#FFFFFF', font: 'PinyonScript', size: 40, color: '#13254A', ink: '#13254A', build: () => [
     Sh('Outer frame', 20, 20, 802, 555, { stroke: '#13254A', sw: 2.2 }), Sh('Inner frame', 29, 29, 784, 537, { stroke: '#C8A45C', sw: 0.8 }),
     Im('SIES sun', SUN, 392, 39, 57, 57), Tx('Title', 'Certificate', 116, 37, 'Cinzel', '#13254A', { ls: 0.12 }), Tx('Subtitle', 'OF APPRECIATION', 169, 9.7, 'Montserrat', '#C8A45C', { ls: 0.45 }),
     Tx('Intro', 'is gratefully presented to', 211, 12.6, 'PlayfairDisplay', '#5A5A66', { italic: true }), Nm(252, 39, 'PinyonScript', '#13254A'),
     Ln(253, 305, 337, '#C8A45C', 0.8, { label: 'Name line' }), Tx('Body text', 'in recognition of their contribution to', 319, 11.8, 'PlayfairDisplay', '#5A5A66'),
-    ...sigs('#13254A', 0.8, Tx('Date caption', 'DATE', 500, 7.6, 'Montserrat', '#C8A45C', { ls: 0.25, cx: 647 })),
+    ...sigs('#13254A', 0.8),
     Tx('Footer', 'SIES COLLEGE OF MANAGEMENT STUDIES · NERUL, NAVI MUMBAI', 537, 7.2, 'Montserrat', '#13254A', { ls: 0.3 })] },
   { id: 'saffron', name: 'Saffron Sunrise', tag: 'Events', bg: '#FFFFFF', font: 'DancingScript', size: 40, color: '#2954A8', ink: '#2A2A33', build: () => [
     Im('Sun watermark', SUN, -135, -202, 488, 488, { opacity: 0.12 }), Im('Small sun watermark', SUN, 573, 463, 370, 370, { opacity: 0.08 }),
@@ -84,7 +87,7 @@ export const TEMPLATES: TemplateDef[] = [
     Tx('Title', 'CERTIFICATE', 77, 36, 'Montserrat', '#2954A8', { bold: true, ls: 0.14 }), Tx('Subtitle', 'OF PARTICIPATION', 140, 11, 'Montserrat', '#E07A1F', { bold: true, ls: 0.42 }),
     Tx('Intro', 'This is to certify that', 209, 11.8, 'Montserrat', '#5A5A5A'), Nm(252, 39, 'DancingScript', '#2954A8'),
     Sh('Name bar', 261, 304, 320, 2.2, { fill: '#FB8D31', radius: 1 }), Tx('Body text', 'took part with enthusiasm in', 320, 11.4, 'Montserrat', '#5A5A5A'),
-    ...sigs('#2954A8', 1, Tx('Date caption', 'DATE', 500, 7.6, 'Montserrat', '#2954A8', { bold: true, ls: 0.2, cx: 647 }))] },
+    ...sigs('#2954A8', 1)] },
   { id: 'modern', name: 'Blue Band', tag: 'Modern', bg: '#FFFFFF', dx: 66, font: 'PlayfairDisplay', size: 34, italic: true, color: '#1F1D1A', ink: '#1F1D1A', build: () => [
     Sh('Blue band', 0, 0, 126, 595, { fill: '#2954A8' }), Sh('Orange stripe', 126, 0, 5, 595, { fill: '#FB8D31' }), Im('SIES sun', SUN, 21, 42, 84, 84),
     Tx('SIES', 'SIES', 152, 20, 'TimesRoman', '#FFFFFF', { bold: true, cx: 63 }),
@@ -92,8 +95,7 @@ export const TEMPLATES: TemplateDef[] = [
     Tx('Title', 'Certificate of Achievement', 83, 31, 'PlayfairDisplay', '#1F1D1A', { bold: true, cx: 487 }), Sh('Orange rule', 462, 155, 50, 2.5, { fill: '#FB8D31' }),
     Tx('Intro', 'PRESENTED TO', 211, 9.7, 'Montserrat', '#7A7A7A', { ls: 0.3, cx: 487 }), Nm(253, 34.5, 'PlayfairDisplay', '#1F1D1A', { italic: true, cx: 487 }),
     Ln(327, 305, 320, '#C9C9C9', 0.67, { label: 'Name line' }), Tx('Body text', 'for outstanding performance in', 320, 11.4, 'Montserrat', '#555555', { cx: 487 }),
-    Ln(176, 490, 170, '#1F1D1A', 0.67, { label: 'Signature line' }), Ln(628, 490, 170, '#1F1D1A', 0.67, { label: 'Date line' }),
-    Tx('Date caption', 'DATE', 500, 7.6, 'Montserrat', '#7A7A7A', { ls: 0.25, cx: 713 })] },
+    Ln(176, 490, 170, '#1F1D1A', 0.67, { label: 'Signature line' }), Ln(628, 490, 170, '#1F1D1A', 0.67, { label: 'Signature line' })] },
   { id: 'deco', name: 'Art Deco', tag: 'Awards · Gold', bg: '#FFFFFF', font: 'Cinzel', size: 30, color: '#1B1B1D', ink: '#1B1B1D', build: () => [
     Sh('Thin frame', 27, 27, 788, 541, { stroke: '#B08D57', sw: 0.8 }),
     Sh('Corner top left', 20, 20, 76, 77, { stroke: '#B08D57', sw: 2.5, sides: 'tl' }), Sh('Corner top right', 746, 20, 76, 77, { stroke: '#B08D57', sw: 2.5, sides: 'tr' }),
@@ -103,20 +105,20 @@ export const TEMPLATES: TemplateDef[] = [
     Tx('Intro', 'awarded to', 211, 12.6, 'PlayfairDisplay', '#5A5A5A', { italic: true }), Nm(257, 30, 'Cinzel', '#1B1B1D', { ls: 0.06 }),
     Ln(236, 307, 168, '#B08D57', 0.8, { label: 'Name line left' }), Ln(438, 307, 168, '#B08D57', 0.8, { label: 'Name line right' }), Sh('Small diamond', 417, 303, 8, 8, { fill: '#B08D57', rot: 45 }),
     Tx('Body text', 'for distinguished achievement in', 321, 11.4, 'PlayfairDisplay', '#5A5A5A'),
-    ...sigs('#B08D57', 0.8, Tx('Date caption', 'DATE', 500, 7.6, 'Montserrat', '#8A7550', { ls: 0.3, cx: 647 })), Im('SIES sun', SUN, 391, 449, 61, 61, { opacity: 0.9 })] },
+    ...sigs('#B08D57', 0.8), Im('SIES sun', SUN, 391, 449, 61, 61, { opacity: 0.9 })] },
   { id: 'sage', name: 'Sage Workshop', tag: 'Workshops', bg: '#FFFFFF', font: 'DancingScript', size: 38, color: '#2F4A2E', ink: '#2F4A2E', build: () => [
     Sh('Outer frame', 24, 24, 794, 547, { stroke: '#5E7A5A', sw: 1.5, radius: 18 }), Sh('Inner frame', 34, 33, 774, 529, { stroke: '#8FA58A', sw: 0.6, radius: 13 }),
     Im('SIES sun', SUN, 398, 48, 45, 45), Tx('Title', 'Certificate of Completion', 110, 31, 'PlayfairDisplay', '#2F4A2E'),
     Tx('Subtitle', 'WORKSHOP · SIES COMS', 164, 8.4, 'Montserrat', '#6E8A69', { ls: 0.4 }), Tx('Intro', 'AWARDED TO', 211, 9.3, 'Montserrat', '#6E8A69', { ls: 0.35 }),
     Nm(252, 38, 'DancingScript', '#2F4A2E'), Ln(269, 305, 303, '#5E7A5A', 0.8, { label: 'Name line' }),
     Tx('Body text', 'for successfully completing', 320, 11.8, 'PlayfairDisplay', '#4A5E47', { italic: true }),
-    ...sigs('#5E7A5A', 0.8, Tx('Date caption', 'DATE', 500, 7.6, 'Montserrat', '#6E8A69', { ls: 0.25, cx: 647 }))] },
+    ...sigs('#5E7A5A', 0.8)] },
   { id: 'campus', name: 'SIES Heritage', tag: 'SIES', bg: '#FFFFFF', font: 'PinyonScript', size: 40, color: '#1F2A44', ink: '#2954A8', build: () => [
     Sh('Frame', 18, 18, 806, 559, { stroke: '#2954A8', sw: 1 }), Lk(351, 37, 140),
     Tx('Title', 'Certificate of Participation', 144, 24.4, 'TimesRoman', '#2954A8', { bold: true, ls: 0.04 }),
     Tx('Intro', 'This is to certify that', 211, 12.6, 'TimesRoman', '#4A4A55', { italic: true }), Nm(252, 39, 'PinyonScript', '#1F2A44'),
     Ln(253, 305, 337, '#2954A8', 0.8, { label: 'Name line' }), Tx('Body text', 'has participated in', 320, 12.2, 'TimesRoman', '#4A4A55'),
-    ...sigs('#2954A8', 0.84, Tx('Date caption', 'DATE', 500, 8.4, 'TimesRoman', '#2954A8', { ls: 0.2, cx: 647 }))] },
+    ...sigs('#2954A8', 0.84)] },
   { id: 'tech', name: 'MCA 25', tag: 'Department', bg: '#FFFFFF', pattern: 'dots', font: 'Montserrat', size: 30, bold: true, color: '#1C3E80', ink: '#1C3E80', build: () => [
     Sh('Corner bracket', 25, 27, 185, 119, { stroke: '#1C3E80', sw: 2.5, sides: 'tl' }), Sh('Dot', 21, 142, 8, 8, { fill: '#1C3E80', radius: 4 }), Sh('Dot', 206, 23, 8, 8, { fill: '#1C3E80', radius: 4 }),
     Sh('Corner bracket', 632, 449, 185, 119, { stroke: '#FB8D31', sw: 2.5, sides: 'br' }), Sh('Dot', 813, 445, 8, 8, { fill: '#FB8D31', radius: 4 }),
@@ -124,13 +126,13 @@ export const TEMPLATES: TemplateDef[] = [
     Tx('Title', 'CERTIFICATE', 80, 37, 'Montserrat', '#1C3E80', { bold: true, ls: 0.24 }), Tx('Subtitle', 'DEPARTMENT OF COMPUTER APPLICATIONS', 144, 8.8, 'Montserrat', '#E07A1F', { bold: true, ls: 0.32 }),
     Tx('Intro', 'This certifies that', 211, 10.9, 'Montserrat', '#4F5868'), Nm(258, 29.5, 'Montserrat', '#1C3E80', { bold: true }),
     Ln(261, 306, 320, '#8A9AB8', 0.84, { label: 'Name line', dash: true }), Tx('Body text', 'has successfully participated in', 320, 10.9, 'Montserrat', '#4F5868'),
-    ...sigs('#1C3E80', 0.84, Tx('Date caption', 'DATE', 500, 7.2, 'Montserrat', '#1C3E80', { bold: true, ls: 0.25, cx: 647 }))] },
+    ...sigs('#1C3E80', 0.84)] },
   { id: 'rose', name: 'Rose', tag: 'Cultural', bg: '#FFFFFF', font: 'PinyonScript', size: 40, color: '#5A1F2B', ink: '#5A1F2B', build: () => [
     Sh('Outer frame', 19, 19, 803, 557, { stroke: '#8C3B4A', sw: 4.6, dbl: true }), Sh('Inner frame', 37, 37, 768, 521, { stroke: '#C99AA2', sw: 0.6 }),
     Tx('Title', 'Certificate', 58, 59, 'GreatVibes', '#8C3B4A'), Tx('Subtitle', 'OF HONOUR', 156, 10, 'Cinzel', '#A8626E', { ls: 0.45 }),
     Tx('Intro', 'with warm regards, presented to', 211, 12.6, 'PlayfairDisplay', '#6E4048', { italic: true }), Nm(252, 39, 'PinyonScript', '#5A1F2B'),
     Ln(261, 305, 320, '#B0707A', 0.8, { label: 'Name line' }), Tx('Body text', 'for a memorable performance at', 320, 11.8, 'PlayfairDisplay', '#6E4048'),
-    ...sigs('#8C3B4A', 0.8, Tx('Date caption', 'DATE', 500, 7.6, 'Cinzel', '#A8626E', { ls: 0.3, cx: 647 })), Im('SIES sun', SUN, 396, 452, 50, 50, { opacity: 0.85 })] },
+    ...sigs('#8C3B4A', 0.8), Im('SIES sun', SUN, 396, 452, 50, 50, { opacity: 0.85 })] },
   { id: 'diagonal', name: 'Bold Stripes', tag: 'Competitions', bg: '#FFFFFF', font: 'GreatVibes', size: 40, color: '#2954A8', ink: '#111111', build: () => [
     Sh('Corner stripes', 623, -274, 337, 595, { rot: 38, grad: 'linear-gradient(90deg,#2954A8 0 42%,transparent 42% 52%,#FB8D31 52% 64%,transparent 64% 70%,#C9D6EE 70% 76%,transparent 76%)' }),
     Sh('Corner stripes', -118, 274, 337, 595, { rot: 38, grad: 'linear-gradient(270deg,#2954A8 0 42%,transparent 42% 52%,#FB8D31 52% 64%,transparent 64% 70%,#C9D6EE 70% 76%,transparent 76%)' }),
@@ -138,45 +140,45 @@ export const TEMPLATES: TemplateDef[] = [
     Tx('Title', 'CERTIFICATE', 89, 45, 'Montserrat', '#111111', { bold: true, ls: 0.08 }), Tx('Subtitle', 'OF ACHIEVEMENT', 155, 10.5, 'Montserrat', '#E07A1F', { bold: true, ls: 0.5 }),
     Tx('Intro', 'This is proudly awarded to', 211, 11.4, 'Montserrat', '#555555'), Nm(252, 40, 'GreatVibes', '#2954A8'),
     Ln(253, 305, 337, '#111111', 1, { label: 'Name line' }), Tx('Body text', 'for winning a place in', 320, 11.4, 'Montserrat', '#555555'),
-    ...sigs('#111111', 0.84, Tx('Date caption', 'DATE', 500, 7.2, 'Montserrat', '#111111', { bold: true, ls: 0.25, cx: 647 }))] },
+    ...sigs('#111111', 0.84)] },
   { id: 'minimal', name: 'Minimal White', tag: 'Clean', bg: '#FFFFFF', font: 'CormorantGaramond', size: 42, italic: true, color: '#1F1D1A', ink: '#1F1D1A', build: () => [
     Sh('Top rule', 0, 0, 842, 4, { fill: '#2954A8' }), Im('SIES sun', SUN, 401, 42, 40, 40),
     Tx('Title', 'CERTIFICATE OF PARTICIPATION', 106, 15, 'Montserrat', '#1F1D1A', { bold: true, ls: 0.4 }), Sh('Short rule', 401, 142, 40, 1.5, { fill: '#2954A8' }),
     Tx('Intro', 'Presented to', 211, 11, 'Montserrat', '#7A756B', { ls: 0.1 }), Nm(248, 42, 'CormorantGaramond', '#1F1D1A', { italic: true }),
     Tx('Body text', 'for taking part in', 320, 11.4, 'Montserrat', '#55514A'),
-    ...sigs('#BDB7AC', 0.67, Tx('Date caption', 'DATE', 500, 7.6, 'Montserrat', '#7A756B', { ls: 0.25, cx: 647 }))] },
+    ...sigs('#BDB7AC', 0.67)] },
   { id: 'ivory', name: 'Ivory Merit', tag: 'Academic', bg: '#FFFFFF', font: 'EBGaramond', size: 38, italic: true, color: '#2B2620', ink: '#2B2620', build: () => [
     Sh('Outer frame', 22, 22, 798, 551, { stroke: '#2B2620', sw: 0.8 }), Sh('Inner frame', 30, 30, 782, 535, { stroke: '#8A7F6A', sw: 0.6 }), Lk(361, 46, 120),
     Tx('Title', 'Certificate of Merit', 126, 30, 'Marcellus', '#2B2620', { ls: 0.04 }), Tx('Subtitle', 'AWARDED WITH DISTINCTION', 172, 8, 'Montserrat', '#8A7F6A', { ls: 0.4 }),
     Tx('Intro', 'This is to certify that', 213, 12, 'EBGaramond', '#5A5246', { italic: true }), Nm(252, 38, 'EBGaramond', '#2B2620', { italic: true }),
     Ln(261, 305, 320, '#2B2620', 0.6, { label: 'Name line' }), Tx('Body text', 'has achieved merit in', 320, 12, 'EBGaramond', '#5A5246'),
-    ...sigs('#2B2620', 0.6, Tx('Date caption', 'DATE', 500, 7.6, 'Marcellus', '#8A7F6A', { ls: 0.3, cx: 647 }))] },
+    ...sigs('#2B2620', 0.6)] },
   { id: 'teal', name: 'Teal Header', tag: 'Seminars', bg: '#FFFFFF', font: 'AlexBrush', size: 42, color: '#0F5257', ink: '#1F2A2B', build: () => [
     Sh('Header band', 0, 0, 842, 128, { fill: '#0F5257' }), Sh('Accent line', 0, 128, 842, 3, { fill: '#E9B44C' }), Im('SIES sun', SUN, 52, 36, 56, 56),
     Tx('College name', 'SIES COLLEGE OF MANAGEMENT STUDIES', 44, 8, 'Montserrat', '#BFE0DC', { ls: 0.3, align: 'left', x: 124, w: 340 }),
     Tx('Title', 'Certificate of Participation', 64, 22, 'PlayfairDisplay', '#FFFFFF', { align: 'left', x: 124, w: 500 }),
     Tx('Intro', 'This certificate is presented to', 205, 11.4, 'Montserrat', '#5C6B6C'), Nm(248, 42, 'AlexBrush', '#0F5257'),
     Ln(261, 305, 320, '#E9B44C', 1, { label: 'Name line' }), Tx('Body text', 'for participating in', 320, 11.4, 'Montserrat', '#5C6B6C'),
-    ...sigs('#0F5257', 0.67, Tx('Date caption', 'DATE', 500, 7.6, 'Montserrat', '#5C6B6C', { ls: 0.25, cx: 647 }))] },
+    ...sigs('#0F5257', 0.67)] },
   { id: 'graphite', name: 'Graphite', tag: 'Modern', bg: '#FFFFFF', font: 'Raleway', size: 32, color: '#1F2228', ink: '#1F2228', build: () => [
     Sh('Frame', 24, 24, 794, 547, { stroke: '#3A3D44', sw: 0.8 }), Sh('Accent bar', 391, 60, 60, 3, { fill: '#FB8D31' }),
     Tx('Title', 'CERTIFICATE', 82, 34, 'Raleway', '#1F2228', { bold: true, ls: 0.3 }), Tx('Subtitle', 'OF ACHIEVEMENT', 138, 9, 'Raleway', '#FB8D31', { bold: true, ls: 0.6 }),
     Tx('Intro', 'AWARDED TO', 208, 9.5, 'Raleway', '#5A5E66', { ls: 0.35 }), Nm(254, 32, 'Raleway', '#1F2228', { ls: 0.04 }),
     Ln(261, 305, 320, '#3A3D44', 0.8, { label: 'Name line' }), Tx('Body text', 'for outstanding work in', 320, 11, 'Raleway', '#5A5E66'),
-    ...sigs('#3A3D44', 0.8, Tx('Date caption', 'DATE', 500, 7.6, 'Raleway', '#FB8D31', { ls: 0.3, cx: 647 })), Im('SIES sun', SUN, 396, 452, 50, 50, { opacity: 0.9 })] },
+    ...sigs('#3A3D44', 0.8), Im('SIES sun', SUN, 396, 452, 50, 50, { opacity: 0.9 })] },
   { id: 'lavender', name: 'Lavender', tag: 'Lectures', bg: '#FFFFFF', font: 'Parisienne', size: 38, color: '#3E2F5B', ink: '#3E2F5B', build: () => [
     Sh('Frame', 30, 30, 782, 535, { stroke: '#9C8FBF', sw: 1.2, radius: 24 }), Im('SIES sun', SUN, 398, 52, 46, 46, { opacity: 0.9 }),
     Tx('Title', 'Certificate of Attendance', 114, 28, 'JosefinSans', '#3E2F5B'), Tx('Subtitle', 'GUEST LECTURE SERIES', 160, 8, 'JosefinSans', '#7E6FA8', { ls: 0.45 }),
     Tx('Intro', 'This is to certify that', 211, 12, 'JosefinSans', '#5E537A'), Nm(252, 38, 'Parisienne', '#3E2F5B'),
     Ln(261, 305, 320, '#9C8FBF', 0.8, { label: 'Name line' }), Tx('Body text', 'attended', 320, 12, 'JosefinSans', '#5E537A'),
-    ...sigs('#9C8FBF', 0.8, Tx('Date caption', 'DATE', 500, 7.6, 'JosefinSans', '#7E6FA8', { ls: 0.3, cx: 647 }))] },
+    ...sigs('#9C8FBF', 0.8)] },
   { id: 'crimson', name: 'Crimson Scholar', tag: 'Academic', bg: '#FFFFFF', font: 'AlexBrush', size: 42, color: '#7A1F2B', ink: '#2A2224', build: () => [
     Sh('Top bar', 0, 0, 842, 14, { fill: '#7A1F2B' }), Sh('Top hairline', 0, 18, 842, 1.5, { fill: '#C9A46A' }), Sh('Bottom hairline', 0, 576, 842, 1.5, { fill: '#C9A46A' }), Sh('Bottom bar', 0, 581, 842, 14, { fill: '#7A1F2B' }),
     Lk(47, 46, 150), Im('MCA 25 badge', BADGE, 714, 42, 84, 84, { blend: 'multiply' }),
     Tx('Title', 'Certificate', 108, 40, 'LibreBaskerville', '#7A1F2B'), Tx('Subtitle', 'OF ACADEMIC EXCELLENCE', 168, 9, 'Montserrat', '#A8805A', { ls: 0.45 }),
     Tx('Intro', 'is hereby awarded to', 213, 12, 'LibreBaskerville', '#5A4C4E', { italic: true }), Nm(250, 42, 'AlexBrush', '#7A1F2B'),
     Ln(253, 305, 337, '#C9A46A', 0.84, { label: 'Name line' }), Tx('Body text', 'in recognition of excellence in', 320, 11.6, 'LibreBaskerville', '#5A4C4E'),
-    ...sigs('#7A1F2B', 0.67, Tx('Date caption', 'DATE', 500, 7.6, 'LibreBaskerville', '#A8805A', { ls: 0.3, cx: 647 }))] },
+    ...sigs('#7A1F2B', 0.67)] },
   { id: 'royal', name: 'Royal Blue Clean', tag: 'Formal · Blue', bg: '#FFFFFF', font: 'Allura', size: 46, color: '#1F4E9E', ink: '#1F4E9E', build: () => [
     Sh('Outer frame', 18, 18, 806, 559, { stroke: '#1F4E9E', sw: 1.6 }),
     Sh('Inner frame', 26, 26, 790, 543, { stroke: '#A9BEDF', sw: 0.7 }),
@@ -188,7 +190,7 @@ export const TEMPLATES: TemplateDef[] = [
     Nm(256, 46, 'Allura', '#1F4E9E'),
     Ln(241, 305, 360, '#1F4E9E', 0.8, { label: 'Name line' }),
     Tx('Body text', 'in recognition of outstanding participation in', 320, 12.5, 'PlayfairDisplay', '#2B3445'),
-    ...sigs('#1F4E9E', 0.8, Tx('Date caption', 'DATE OF ISSUE', 500, 7.8, 'Montserrat', '#5B6577', { ls: 0.2, cx: 647 })),
+    ...sigs('#1F4E9E', 0.8),
     Tx('Footer', 'SIES COLLEGE OF MANAGEMENT STUDIES · NERUL, NAVI MUMBAI', 548, 7, 'Montserrat', '#1F4E9E', { ls: 0.3 })] },
   { id: 'emerald', name: 'Emerald & Gold', tag: 'Formal · Green', bg: '#FFFFFF', font: 'PinyonScript', size: 42, color: '#0E6B4F', ink: '#26332E', build: () => [
     Sh('Outer frame', 20, 20, 802, 555, { stroke: '#0E6B4F', sw: 2 }),
@@ -207,7 +209,7 @@ export const TEMPLATES: TemplateDef[] = [
     Nm(258, 42, 'PinyonScript', '#0E6B4F'),
     Ln(251, 306, 340, '#B8975A', 0.9, { label: 'Name line' }),
     Tx('Body text', 'for distinguished achievement in', 321, 12.5, 'PlayfairDisplay', '#26332E'),
-    ...sigs('#0E6B4F', 0.8, Tx('Date caption', 'DATE', 500, 7.6, 'Montserrat', '#B8975A', { ls: 0.3, cx: 647 })),
+    ...sigs('#0E6B4F', 0.8),
     Tx('Footer', 'SIES COLLEGE OF MANAGEMENT STUDIES', 548, 7, 'Montserrat', '#0E6B4F', { ls: 0.3 })] },
   { id: 'copper', name: 'Charcoal & Copper', tag: 'Formal · Modern', bg: '#FFFFFF', font: 'CormorantGaramond', size: 46, italic: true, color: '#2B2F36', ink: '#2B2F36', build: () => [
     Sh('Thin frame', 24, 24, 794, 547, { stroke: '#D5D7DB', sw: 0.6 }),
@@ -221,7 +223,7 @@ export const TEMPLATES: TemplateDef[] = [
     Nm(256, 46, 'CormorantGaramond', '#2B2F36', { italic: true }),
     Ln(251, 306, 340, '#B5693A', 0.9, { label: 'Name line' }),
     Tx('Body text', 'in recognition of exceptional contribution to', 321, 11, 'Raleway', '#6A6F78'),
-    ...sigs('#2B2F36', 0.7, Tx('Date caption', 'DATE', 500, 7.6, 'Raleway', '#B5693A', { bold: true, ls: 0.3, cx: 647 })),
+    ...sigs('#2B2F36', 0.7),
     Tx('Footer', 'SIES COLLEGE OF MANAGEMENT STUDIES', 556, 7, 'Raleway', '#6A6F78', { ls: 0.35 })] },
   { id: 'slate', name: 'Slate & Sky', tag: 'Formal · Airy', bg: '#FFFFFF', font: 'Italianno', size: 54, color: '#1E2D4A', ink: '#1E2D4A', build: () => [
     Sh('Top rule sky', 48, 26, 746, 2, { fill: '#3F8FD8' }),
@@ -238,7 +240,7 @@ export const TEMPLATES: TemplateDef[] = [
     Nm(260, 54, 'Italianno', '#1E2D4A'),
     Ln(241, 306, 360, '#B8C2D1', 1, { label: 'Name line' }),
     Tx('Body text', 'has successfully completed', 321, 12, 'JosefinSans', '#5F6B80'),
-    ...sigs('#1E2D4A', 0.7, Tx('Date caption', 'DATE', 500, 7.6, 'JosefinSans', '#3F8FD8', { ls: 0.3, cx: 647 }))] },
+    ...sigs('#1E2D4A', 0.7)] },
 ];
 
 export const templateById = (id: string): TemplateDef => TEMPLATES.find((t) => t.id === id) || TEMPLATES[0];
@@ -264,6 +266,8 @@ export const letteringFor = (d: Pick<Design, 'templateId'>): Lettering => (d.tem
 
 export const DEFAULT_SIGNATORY_NAME = 'Dr. Madhavi Dhole';
 export const DEFAULT_SIGNATORY_TITLE = 'Director';
+export const DEFAULT_SECOND_SIGNATORY_NAME = 'Dr. Neha Chopade';
+export const DEFAULT_SECOND_SIGNATORY_TITLE = 'HOD (Head Of Department) of MCA';
 
 const OLD_SIGNATORY_NAME = 'Dr. Meera Iyer';
 const OLD_SIGNATORY_TITLE = 'Head of Department';
@@ -307,10 +311,7 @@ export function makeField(type: keyof typeof FIELD_PRESETS, x: number, y: number
 export const makePatch = (x: number, y: number, w: number, h: number, fill: string): PatchItem =>
   ({ id: newId(), kind: 'patch', label: 'Cover patch', x, y, w, h, fill, opacity: 1, rot: 0 });
 
-/**
- * Updates legacy default signatory text ("Dr. Meera Iyer" / "Head of Department")
- * in saved designs without overwriting any custom text the user entered.
- */
+/** Updates saved first/second signatory defaults without overwriting custom text. */
 export function migrateDefaultSignatory(design: Design): Design {
   const migratedSuffixes = new Set<string>();
   let changed = false;
@@ -318,15 +319,22 @@ export function migrateDefaultSignatory(design: Design): Design {
   const afterNames = design.items.map((it) => {
     if (it.kind === 'field' && it.type === 'authority_name') {
       const suffix = it.key.startsWith('authority_name') ? it.key.slice('authority_name'.length) : '';
-      if (!it.isDynamic && it.defaultValue === OLD_SIGNATORY_NAME) {
+      const second = suffix === '_2';
+      const oldName = second
+        ? it.defaultValue === OLD_SIGNATORY_NAME || it.defaultValue === DEFAULT_SIGNATORY_NAME
+        : it.defaultValue === OLD_SIGNATORY_NAME;
+      const oldSample = second
+        ? it.sampleValue === OLD_SIGNATORY_NAME || it.sampleValue === DEFAULT_SIGNATORY_NAME
+        : it.sampleValue === OLD_SIGNATORY_NAME;
+      if (!it.isDynamic && oldName) {
         migratedSuffixes.add(suffix);
         changed = true;
-        return { ...it, defaultValue: DEFAULT_SIGNATORY_NAME };
+        return { ...it, defaultValue: second ? DEFAULT_SECOND_SIGNATORY_NAME : DEFAULT_SIGNATORY_NAME };
       }
-      if (it.isDynamic && it.sampleValue === OLD_SIGNATORY_NAME) {
+      if (it.isDynamic && oldSample) {
         migratedSuffixes.add(suffix);
         changed = true;
-        return { ...it, sampleValue: DEFAULT_SIGNATORY_NAME };
+        return { ...it, sampleValue: second ? DEFAULT_SECOND_SIGNATORY_NAME : DEFAULT_SIGNATORY_NAME };
       }
     }
     return it;
@@ -340,13 +348,20 @@ export function migrateDefaultSignatory(design: Design): Design {
         ? it.key.slice('authority_designation'.length)
         : '';
       if (migratedSuffixes.has(suffix)) {
-        if (!it.isDynamic && it.defaultValue === OLD_SIGNATORY_TITLE) {
+        const second = suffix === '_2';
+        const oldDefault = second
+          ? it.defaultValue === OLD_SIGNATORY_TITLE || it.defaultValue === DEFAULT_SIGNATORY_TITLE
+          : it.defaultValue === OLD_SIGNATORY_TITLE;
+        const oldSample = second
+          ? it.sampleValue === OLD_SIGNATORY_TITLE || it.sampleValue === DEFAULT_SIGNATORY_TITLE
+          : it.sampleValue === OLD_SIGNATORY_TITLE;
+        if (!it.isDynamic && oldDefault) {
           changed = true;
-          return { ...it, defaultValue: DEFAULT_SIGNATORY_TITLE };
+          return { ...it, defaultValue: second ? DEFAULT_SECOND_SIGNATORY_TITLE : DEFAULT_SIGNATORY_TITLE };
         }
-        if (it.isDynamic && it.sampleValue === OLD_SIGNATORY_TITLE) {
+        if (it.isDynamic && oldSample) {
           changed = true;
-          return { ...it, sampleValue: DEFAULT_SIGNATORY_TITLE };
+          return { ...it, sampleValue: second ? DEFAULT_SECOND_SIGNATORY_TITLE : DEFAULT_SIGNATORY_TITLE };
         }
       }
     }

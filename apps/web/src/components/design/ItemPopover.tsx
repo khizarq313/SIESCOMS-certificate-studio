@@ -1,12 +1,11 @@
 'use client';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   FIELD_PRESETS,
   FONTS,
   FONT_GROUPS,
   letteringFor,
-  pct,
   fitTextBoxHeight,
   type Item,
 } from '@siescoms/certificate';
@@ -43,7 +42,6 @@ export function ItemPopover({ item: it }: { item: Item }) {
   const [studioFile, setStudioFile] = useState<File | null>(null);
   const [moreTextOpts, setMoreTextOpts] = useState(false);
   const [uploadSuggestions, setUploadSuggestions] = useState<string[]>([]);
-  const { w: W, h: H } = design.page;
   const id = it.id;
 
   const beginColorEdit = (key: string) => {
@@ -224,30 +222,6 @@ export function ItemPopover({ item: it }: { item: Item }) {
     }
   };
 
-  // Placement: below if there's room, otherwise above, clamped inside certificate bounds.
-  const big = it.h > H * 0.5 || it.w > W * 0.71;
-  const below = it.y + it.h < H * 0.605,
-    above = it.y > H * 0.403;
-  const centerRatio = (it.x + it.w / 2) / W;
-  const pop: CSSProperties = {};
-
-  if (big) pop.top = '12px';
-  else if (below) pop.top = `calc(${pct(it.y + it.h, H)} + 12px)`;
-  else if (above) pop.bottom = `calc(${pct(H - it.y, H)} + 12px)`;
-  else pop.top = '12px';
-
-  if (centerRatio <= 0.35) {
-    pop.left = '12px';
-    pop.transform = 'none';
-  } else if (centerRatio >= 0.65) {
-    pop.right = '12px';
-    pop.left = 'auto';
-    pop.transform = 'none';
-  } else {
-    pop.left = `${Math.round(centerRatio * 100)}%`;
-    pop.transform = 'translateX(-50%)';
-  }
-
   const L = letteringFor(design);
   const pal = [
     ...new Set([L.ink, L.color, '#2954A8', '#FB8D31', '#B08D57', '#1F1D1A', '#FFFFFF']),
@@ -273,7 +247,6 @@ export function ItemPopover({ item: it }: { item: Item }) {
     <motion.div
       ref={popoverRef}
       className="pop"
-      style={pop}
       initial={{ opacity: 0, scale: 0.95, y: -4 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95 }}
@@ -292,8 +265,11 @@ export function ItemPopover({ item: it }: { item: Item }) {
         </div>
       </div>
 
+      <div className="pop-options">
       {it.kind === 'field' ? (
-        <>
+        <details className="pop-section">
+          <summary>Text &amp; font</summary>
+          <div className="pop-section-content">
           {/* Single line vs Wrapped Text Box toggle */}
           <div style={{ display: 'flex', gap: 4 }}>
             <button
@@ -602,9 +578,14 @@ export function ItemPopover({ item: it }: { item: Item }) {
               </button>
             </div>
           ) : null}
-        </>
+          </div>
+        </details>
       ) : null}
 
+      {hasColor || it.kind === 'field' ? (
+        <details className="pop-section">
+          <summary>Colour</summary>
+          <div className="pop-section-content">
       {hasColor ? (
         it.kind === 'patch' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -734,7 +715,14 @@ export function ItemPopover({ item: it }: { item: Item }) {
           </button>
         </div>
       ) : null}
+          </div>
+        </details>
+      ) : null}
 
+      {hasOpacity || canReplaceImage ? (
+        <details className="pop-section">
+          <summary>Effects &amp; image</summary>
+          <div className="pop-section-content">
       {hasOpacity ? (
         <label className="field">
           Opacity · {opacity}%
@@ -788,6 +776,10 @@ export function ItemPopover({ item: it }: { item: Item }) {
           )}
         </>
       ) : null}
+          </div>
+        </details>
+      ) : null}
+      </div>
 
       {it.kind === 'patch' ? (
         <p className="text-sm" style={{ color: 'var(--ink-2)' }}>
