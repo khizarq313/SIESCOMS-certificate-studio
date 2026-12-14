@@ -720,6 +720,12 @@ export function EditorStage() {
       {/* Selection Toolbar Bar */}
       <SelectionBar />
 
+      <AnimatePresence>
+        {selItem && !clean && toolMode === 'idle' && !eyedropper && !selItem.locked && selIds.length === 1 ? (
+          <ItemPopover key={selItem.id} item={selItem} />
+        ) : null}
+      </AnimatePresence>
+
       <div
         className="editor"
         ref={ref}
@@ -853,11 +859,6 @@ export function EditorStage() {
 
           <SnapGuides page={page} />
 
-          <AnimatePresence>
-            {selItem && !clean && toolMode === 'idle' && !eyedropper && !selItem.locked && selIds.length === 1 ? (
-              <ItemPopover key={selItem.id} item={selItem} />
-            ) : null}
-          </AnimatePresence>
         </CertView>
       </div>
       <div className="stage-hint">

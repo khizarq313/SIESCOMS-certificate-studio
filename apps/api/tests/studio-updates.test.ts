@@ -5,6 +5,8 @@ import {
   Certificate,
   DEFAULT_SIGNATORY_NAME,
   DEFAULT_SIGNATORY_TITLE,
+  DEFAULT_SECOND_SIGNATORY_NAME,
+  DEFAULT_SECOND_SIGNATORY_TITLE,
   DesignSchema,
   FIELD_PRESETS,
   designFromTemplate,
@@ -22,6 +24,8 @@ describe('default signatory and saved design migration', () => {
     expect(DEFAULT_SIGNATORY_TITLE).toBe('Director');
     expect(FIELD_PRESETS.authority_name.sample).toBe('Dr. Madhavi Dhole');
     expect(FIELD_PRESETS.authority_designation.sample).toBe('Director');
+    expect(DEFAULT_SECOND_SIGNATORY_NAME).toBe('Dr. Neha Chopade');
+    expect(DEFAULT_SECOND_SIGNATORY_TITLE).toBe('HOD (Head Of Department) of MCA');
 
     const L = templateById('classic');
     const nameField = makeField('authority_name', 110, 494, L) as FieldItem;
@@ -41,10 +45,10 @@ describe('default signatory and saved design migration', () => {
 
     const n2 = makeField('authority_name', 350, 494, L) as FieldItem;
     n2.key = 'authority_name_2';
-    n2.defaultValue = 'Dr. Meera Iyer';
+    n2.defaultValue = DEFAULT_SIGNATORY_NAME;
     const d2 = makeField('authority_designation', 350, 514, L) as FieldItem;
     d2.key = 'authority_designation_2';
-    d2.defaultValue = 'Dean of Studies'; // custom designation
+    d2.defaultValue = DEFAULT_SIGNATORY_TITLE;
 
     const n3 = makeField('authority_name', 580, 494, L) as FieldItem;
     n3.key = 'authority_name_3';
@@ -63,11 +67,30 @@ describe('default signatory and saved design migration', () => {
     expect(byKey.get('authority_name')?.defaultValue).toBe('Dr. Madhavi Dhole');
     expect(byKey.get('authority_designation')?.defaultValue).toBe('Director');
 
-    expect(byKey.get('authority_name_2')?.defaultValue).toBe('Dr. Madhavi Dhole');
-    expect(byKey.get('authority_designation_2')?.defaultValue).toBe('Dean of Studies');
+    expect(byKey.get('authority_name_2')?.defaultValue).toBe(DEFAULT_SECOND_SIGNATORY_NAME);
+    expect(byKey.get('authority_designation_2')?.defaultValue).toBe(DEFAULT_SECOND_SIGNATORY_TITLE);
 
     expect(byKey.get('authority_name_3')?.defaultValue).toBe('Prof. Custom Name');
     expect(byKey.get('authority_designation_3')?.defaultValue).toBe('Head of Department');
+
+    const customTitleDesign = designFromTemplate('classic', false, 'Custom second title');
+    const defaultSecondName = makeField('authority_name', 350, 494, L) as FieldItem;
+    defaultSecondName.key = 'authority_name_2';
+    const customSecondTitle = makeField('authority_designation', 350, 514, L) as FieldItem;
+    customSecondTitle.key = 'authority_designation_2';
+    customSecondTitle.defaultValue = 'Dean of Studies';
+    customTitleDesign.items.push(defaultSecondName, customSecondTitle);
+
+    const customTitleMigrated = migrateDefaultSignatory(customTitleDesign);
+    const customTitleFields = customTitleMigrated.items.filter(
+      (i): i is FieldItem => i.kind === 'field',
+    );
+    expect(customTitleFields.find((f) => f.key === 'authority_name_2')?.defaultValue).toBe(
+      DEFAULT_SECOND_SIGNATORY_NAME,
+    );
+    expect(customTitleFields.find((f) => f.key === 'authority_designation_2')?.defaultValue).toBe(
+      'Dean of Studies',
+    );
   });
 });
 

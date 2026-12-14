@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import {
+  DEFAULT_SECOND_SIGNATORY_NAME, DEFAULT_SECOND_SIGNATORY_TITLE,
   FIELD_PRESETS, Ln, Lk, POS, fontCss, freeKey, letteringFor, makeField, templateById,
   type FieldItem, type Item, nextSelection,
 } from '@siescoms/certificate';
@@ -29,16 +30,22 @@ function useDetailChips() {
     if (f.kind === 'field') f.key = freeKey(design, type);
     return f;
   };
-  const SLOT = [195, 647, 421];
+  const SLOT = [647, 195, 421];
   const slot = (n: number) => SLOT[n % 3] + dx;
   const row = (n: number) => Math.floor(n / 3) * -64;
   const near = (x: number, y: number) => items.some((i) => i.kind === 'line' && Math.abs(i.y + 4 - Y(y)) < 10 && Math.abs(i.x + i.w / 2 - X(x)) < 50);
   const CH: { t: string; kind?: Item['kind']; label: string; once?: boolean; make: (n: number) => Item[] }[] = [
     { t: 'event_name', label: 'Event name', once: true, make: () => [mk('event_name', POS.event_name[0] + dx, POS.event_name[1])] },
-    { t: 'issue_date', label: 'Date of issue', make: (n) => { const p = [[562, 466], [110, 466], [336, 466]][n % 3]; return [mk('issue_date', p[0] + dx, p[1] + row(n))]; } },
+    { t: 'issue_date', label: 'Date of issue', make: (n) => { const p = [[336, 466], [110, 466], [562, 466]][n % 3]; return [mk('issue_date', p[0] + dx, p[1] + row(n))]; } },
     { t: 'authority_name', label: 'Signatory', make: (n) => {
       const cx = slot(n), y = row(n);
-      const out: Item[] = [mk('authority_name', cx - 85, 494 + y), mk('authority_designation', cx - 85, 514 + y)];
+      const name = mk('authority_name', cx - 85, 494 + y);
+      const designation = mk('authority_designation', cx - 85, 514 + y);
+      if (n === 1) {
+        if (name.kind === 'field') name.defaultValue = DEFAULT_SECOND_SIGNATORY_NAME;
+        if (designation.kind === 'field') designation.defaultValue = DEFAULT_SECOND_SIGNATORY_TITLE;
+      }
+      const out: Item[] = [name, designation];
       if (!near(cx, 490 + y)) out.unshift(Ln(X(cx - 85), Y(490 + y), X(170), L.ink, 0.67, { label: 'Signature line' }));
       return out;
     } },
