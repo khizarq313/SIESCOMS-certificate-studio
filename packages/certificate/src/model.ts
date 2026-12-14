@@ -18,6 +18,7 @@ export const TextStyleSchema = z.object({
   isBold: z.boolean(),
   isItalic: z.boolean(),
   color,
+  bgColor: color.optional(),
   alignment: z.enum(['left', 'center', 'right']),
   autoShrink: z.boolean(),
   minFontSize: num.min(1).max(400),

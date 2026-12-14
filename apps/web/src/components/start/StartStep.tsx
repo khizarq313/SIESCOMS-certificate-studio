@@ -4,6 +4,8 @@ import { motion } from 'framer-motion';
 import { TEMPLATES, designFromTemplate, sampleValues, type Design } from '@siescoms/certificate';
 import { api, uploadFile, type SavedDesign, type UploadInfo } from '@/lib/api';
 import { useApp } from '@/lib/store';
+import { renderBackground } from '@/lib/pdfBackground';
+import { detectNameByOcr } from '@/lib/ocr';
 import { CertView, Switch } from '../common';
 import { LAST_DESIGN_KEY } from '../Studio';
 
@@ -179,7 +181,64 @@ function UploadDone() {
   const useUpload = useApp((s) => s.useUpload);
   const go = useApp((s) => s.go);
   const [busyPage, setBusyPage] = useState(false);
+  const [ocr, setOcr] = useState<{ key: string; status: 'idle' | 'running' | 'done' | 'skipped'; pct: number }>({
+    key: '', status: 'idle', pct: 0,
+  });
+  const [abortCtrl, setAbortCtrl] = useState<AbortController | null>(null);
+  const [skippedKeys] = useState(() => new Set<string>());
   const info = upload.info!;
+  const targetKey = `${info.fileKey}#${upload.pageIndex}`;
+
+  useEffect(() => {
+    if (busyPage || info.detected || skippedKeys.has(targetKey)) return;
+    const ctrl = new AbortController();
+    setAbortCtrl(ctrl);
+    setOcr({ key: targetKey, status: 'running', pct: 0 });
+    let live = true;
+
+    renderBackground({
+      fileKey: info.fileKey,
+      fileType: info.fileType,
+      pageIndex: upload.pageIndex,
+      pages: info.pages,
+      fileName: info.fileName,
+    })
+      .then((rendered) => {
+        if (!live || ctrl.signal.aborted) return null;
+        return detectNameByOcr(rendered.canvas, info.page, {
+          signal: ctrl.signal,
+          onProgress: (pct) => {
+            if (live && !ctrl.signal.aborted) setOcr({ key: targetKey, status: 'running', pct });
+          },
+        });
+      })
+      .then((detected) => {
+        if (!live || ctrl.signal.aborted) return;
+        if (detected) {
+          useApp.setState((s) =>
+            s.upload.info && s.upload.info.fileKey === info.fileKey && s.upload.pageIndex === upload.pageIndex
+              ? { upload: { ...s.upload, info: { ...s.upload.info, detected } } }
+              : {},
+          );
+        }
+        setOcr({ key: targetKey, status: 'done', pct: 100 });
+      })
+      .catch(() => {
+        if (live && !ctrl.signal.aborted) setOcr({ key: targetKey, status: 'done', pct: 0 });
+      });
+
+    return () => {
+      live = false;
+      ctrl.abort();
+    };
+  }, [targetKey, busyPage, info.detected, info.fileKey, info.fileType, info.pages, info.fileName, info.page, upload.pageIndex, skippedKeys]);
+
+  const skipOcr = () => {
+    skippedKeys.add(targetKey);
+    abortCtrl?.abort();
+    setOcr({ key: targetKey, status: 'skipped', pct: 0 });
+  };
+
   const preview: Design = {
     name, templateId: 'upload', page: info.page, bg: '#FFFFFF', pattern: '', dark: false, detected: info.detected, items: [],
     background: { fileKey: info.fileKey, fileType: info.fileType, pageIndex: upload.pageIndex, pages: info.pages, fileName: info.fileName },
@@ -191,6 +250,7 @@ function UploadDone() {
       set((s) => ({ upload: { ...s.upload, pageIndex: i, info: { ...info, ...r } } }));
     } finally { setBusyPage(false); }
   };
+  const scanning = !info.detected && ocr.key === targetKey && ocr.status === 'running';
   return (
     <div className="card" style={{ padding: 20, gap: 20 }}>
       <div className="up-grid">
@@ -210,6 +270,14 @@ function UploadDone() {
           ) : null}
           {info.detected ? (
             <div className="success"><span>✓</span><span>We spotted a sample name, <b>{info.detected.text}</b>. Next, we&apos;ll help you swap it for each person&apos;s name.</span></div>
+          ) : scanning ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', borderRadius: 12, background: 'var(--paper-2)', border: '1px solid var(--line)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 13 }}>
+                <span>Looking for a sample name… {ocr.pct}%</span>
+                <button type="button" className="link-btn" onClick={skipOcr}>Skip</button>
+              </div>
+              <div className="progress"><div style={{ width: `${Math.max(8, ocr.pct)}%` }} /></div>
+            </div>
           ) : (
             <p className="text">You&apos;ll choose where each person&apos;s name goes in the next step.</p>
           )}
@@ -218,7 +286,7 @@ function UploadDone() {
       <label className="field">Template name<input className="input" value={name} onChange={(e) => set((s) => ({ design: { ...s.design, name: e.target.value } }))} /></label>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         <button type="button" className="btn btn-ghost" onClick={() => set((s) => ({ upload: { ...s.upload, status: 'idle', info: null, fileName: '' } }))}>Choose a different file</button>
-        <button type="button" className="btn btn-primary" onClick={() => { useUpload(info, upload.pageIndex, name || info.fileName); go(2); }}>Continue to design →</button>
+        <button type="button" className="btn btn-primary" onClick={() => { abortCtrl?.abort(); useUpload(info, upload.pageIndex, name || info.fileName); go(2); }}>Continue to design →</button>
       </div>
     </div>
   );

@@ -262,14 +262,20 @@ export interface Lettering { font: FontKey; size: number; bold?: boolean; italic
 export const UPLOAD_LETTERING: Lettering = { font: 'GreatVibes', size: 36, color: '#1F1D1A', ink: '#1F1D1A' };
 export const letteringFor = (d: Pick<Design, 'templateId'>): Lettering => (d.templateId === 'upload' ? UPLOAD_LETTERING : templateById(d.templateId));
 
+export const DEFAULT_SIGNATORY_NAME = 'Dr. Madhavi Dhole';
+export const DEFAULT_SIGNATORY_TITLE = 'Director';
+
+const OLD_SIGNATORY_NAME = 'Dr. Meera Iyer';
+const OLD_SIGNATORY_TITLE = 'Head of Department';
+
 interface FieldPreset { label: string; sample: string; font?: FontKey; size?: number; w: number; h: number; bold?: boolean; align?: 'left' | 'center' | 'right'; fixed?: boolean; img?: string }
 export const FIELD_PRESETS: Record<FieldType | 'signature_image' | 'logo_image', FieldPreset> = {
   recipient_name: { label: 'Recipient Name', sample: 'Aarav Sharma', w: 420, h: 54 },
   event_name: { label: 'Event Name', sample: 'Annual Tech Symposium 2026', font: 'PlayfairDisplay', size: 17, w: 380, h: 28, bold: true },
   issue_date: { label: 'Issue Date', sample: '4 November 2026', font: 'Montserrat', size: 11, w: 170, h: 22 },
   roll_number: { label: 'Roll Number / ID', sample: 'MCA-2026-014', font: 'Montserrat', size: 9, w: 150, h: 18, align: 'right' },
-  authority_name: { label: 'Authority Name', sample: 'Dr. Meera Iyer', font: 'PlayfairDisplay', size: 12, w: 170, h: 20, fixed: true },
-  authority_designation: { label: 'Designation', sample: 'Head of Department', font: 'Montserrat', size: 8, w: 170, h: 16, fixed: true },
+  authority_name: { label: 'Authority Name', sample: DEFAULT_SIGNATORY_NAME, font: 'PlayfairDisplay', size: 12, w: 170, h: 20, fixed: true },
+  authority_designation: { label: 'Designation', sample: DEFAULT_SIGNATORY_TITLE, font: 'Montserrat', size: 8, w: 170, h: 16, fixed: true },
   custom_text: { label: 'Custom Text', sample: 'Custom text', font: 'Montserrat', size: 12, w: 220, h: 22, fixed: true },
   signature_image: { label: 'Signature', sample: '', img: SIG, w: 130, h: 46 },
   logo_image: { label: 'Seal / Logo', sample: '', img: SUN, w: 64, h: 64 },
@@ -300,3 +306,52 @@ export function makeField(type: keyof typeof FIELD_PRESETS, x: number, y: number
 
 export const makePatch = (x: number, y: number, w: number, h: number, fill: string): PatchItem =>
   ({ id: newId(), kind: 'patch', label: 'Cover patch', x, y, w, h, fill, opacity: 1, rot: 0 });
+
+/**
+ * Updates legacy default signatory text ("Dr. Meera Iyer" / "Head of Department")
+ * in saved designs without overwriting any custom text the user entered.
+ */
+export function migrateDefaultSignatory(design: Design): Design {
+  const migratedSuffixes = new Set<string>();
+  let changed = false;
+
+  const afterNames = design.items.map((it) => {
+    if (it.kind === 'field' && it.type === 'authority_name') {
+      const suffix = it.key.startsWith('authority_name') ? it.key.slice('authority_name'.length) : '';
+      if (!it.isDynamic && it.defaultValue === OLD_SIGNATORY_NAME) {
+        migratedSuffixes.add(suffix);
+        changed = true;
+        return { ...it, defaultValue: DEFAULT_SIGNATORY_NAME };
+      }
+      if (it.isDynamic && it.sampleValue === OLD_SIGNATORY_NAME) {
+        migratedSuffixes.add(suffix);
+        changed = true;
+        return { ...it, sampleValue: DEFAULT_SIGNATORY_NAME };
+      }
+    }
+    return it;
+  });
+
+  if (migratedSuffixes.size === 0) return design;
+
+  const afterDesignations = afterNames.map((it) => {
+    if (it.kind === 'field' && it.type === 'authority_designation') {
+      const suffix = it.key.startsWith('authority_designation')
+        ? it.key.slice('authority_designation'.length)
+        : '';
+      if (migratedSuffixes.has(suffix)) {
+        if (!it.isDynamic && it.defaultValue === OLD_SIGNATORY_TITLE) {
+          changed = true;
+          return { ...it, defaultValue: DEFAULT_SIGNATORY_TITLE };
+        }
+        if (it.isDynamic && it.sampleValue === OLD_SIGNATORY_TITLE) {
+          changed = true;
+          return { ...it, sampleValue: DEFAULT_SIGNATORY_TITLE };
+        }
+      }
+    }
+    return it;
+  });
+
+  return changed ? { ...design, items: afterDesignations } : design;
+}

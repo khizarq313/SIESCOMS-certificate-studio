@@ -5,7 +5,7 @@ import {
   type FieldItem, type Item, nextSelection,
 } from '@siescoms/certificate';
 import { useApp } from '@/lib/store';
-import { renderBackground, paperColorAround } from '@/lib/pdfBackground';
+import { renderBackground, paperColorAround, textColorInBox } from '@/lib/pdfBackground';
 import { Badge, Switch } from '../common';
 import { EditorStage } from './EditorStage';
 
@@ -88,7 +88,7 @@ function Sidebar() {
   const setHidden = useApp((s) => s.setHidden);
   const moveLayer = useApp((s) => s.moveLayer);
   const removeMany = useApp((s) => s.removeMany);
-  const { longName, triedLong, layersOpen, selIds, multiMode } = useApp();
+  const { longName, triedLong, layersOpen, selIds, multiMode, toolMode, namePick } = useApp();
   const [dragId, setDragId] = useState<string | null>(null);
   const [dropIdx, setDropIdx] = useState<number | null>(null);
   const { chips, details } = useDetailChips();
@@ -103,14 +103,19 @@ function Sidebar() {
   const L = letteringFor(design);
 
   const replace = async () => {
-    let color: string | undefined;
+    let paperColor: string | undefined;
+    let textColor: string | undefined;
     if (!sampleItem && design.detected && design.background) {
       try {
         const r = await renderBackground(design.background);
-        color = paperColorAround(r.canvas, design.page, design.detected);
-      } catch { /* fall back to white */ }
+        paperColor = paperColorAround(r.canvas, design.page, design.detected);
+        textColor = textColorInBox(r.canvas, design.page, design.detected, paperColor);
+      } catch { /* fall back to defaults */ }
     }
-    replaceSampleName(color);
+    replaceSampleName({ paperColor, textColor, sampleText: design.detected?.text });
+  };
+  const startManualNamePick = () => {
+    set({ toolMode: 'select-name', namePick: null, sel: null, selIds: [], clean: false });
   };
   const placeName = () => {
     const w = 420, x = Math.round(design.page.w / 2 - w / 2), y = Math.round(design.page.h * 0.64);
@@ -126,19 +131,59 @@ function Sidebar() {
       </div>
       <div className="card">
         <div className="card-title"><Badge done={hasName} n="1" />Recipient name</div>
-        {hasSample ? (
+        {!hasName && toolMode === 'select-name' ? (
+          <>
+            <p className="text">Drag a box over the old name on the certificate.</p>
+            <button type="button" className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => set({ toolMode: 'idle' })}>Cancel</button>
+          </>
+        ) : !hasName && namePick ? (
+          <>
+            <p className="text">{namePick.ocrBusy ? 'Reading the selected area…' : 'Confirm to cover the old name and place an editable field.'}</p>
+            <label className="field">
+              Old name (for preview)
+              <input
+                className="input"
+                placeholder="e.g. Aarav Sharma"
+                value={namePick.text}
+                onChange={(e) => set((s) => (s.namePick ? { namePick: { ...s.namePick, text: e.target.value, textDirty: true } } : {}))}
+              />
+            </label>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() =>
+                  replaceSampleName({
+                    box: namePick.box,
+                    paperColor: namePick.paperColor,
+                    textColor: namePick.textColor,
+                    sampleText: namePick.text,
+                  })
+                }
+              >
+                Confirm &amp; replace
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={startManualNamePick}>Draw again</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => set({ namePick: null, toolMode: 'idle' })}>Cancel</button>
+            </div>
+          </>
+        ) : hasSample ? (
           <>
             <p className="text">We found <span style={sampleItem ? { fontFamily: fontCss(sampleItem.style.fontFamily), fontSize: 20, color: 'var(--ink)' } : { fontWeight: 600 }}>{sampleText}</span> on the certificate. Show each person&apos;s name there instead?</p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-primary btn-sm" onClick={replace}>Yes, replace it</button>
+              {isUpload ? <button type="button" className="btn btn-ghost btn-sm" onClick={startManualNamePick}>Select the name myself</button> : null}
               <button type="button" className="btn btn-ghost btn-sm" onClick={placeName}>I&apos;ll place it myself</button>
             </div>
           </>
         ) : null}
-        {!hasName && !hasSample ? (
+        {!hasName && !hasSample && toolMode !== 'select-name' && !namePick ? (
           <>
             <p className="text">Add a spot where each person&apos;s name will appear.</p>
-            <button type="button" className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} onClick={placeName}>Add recipient name</button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {isUpload ? <button type="button" className="btn btn-primary btn-sm" onClick={startManualNamePick}>Select the name myself</button> : null}
+              <button type="button" className={`btn ${isUpload ? 'btn-ghost' : 'btn-primary'} btn-sm`} onClick={placeName}>Add recipient name</button>
+            </div>
           </>
         ) : null}
         {hasName ? <p className="text">Names from your list will appear here. Click the name on the certificate to change its lettering.</p> : null}
@@ -156,7 +201,29 @@ function Sidebar() {
       <div className="card">
         <span className="card-title">Background</span>
         {isUpload ? (
-          <p className="text">Your uploaded certificate is the background. It prints exactly as it is, with your details on top.</p>
+          <>
+            <p className="text">Your uploaded certificate is the background. It prints exactly as it is, with your details on top.</p>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={toolMode === 'erase' ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+                onClick={() =>
+                  set({
+                    toolMode: toolMode === 'erase' ? 'idle' : 'erase',
+                    namePick: null,
+                    sel: null,
+                    selIds: [],
+                    clean: false,
+                  })
+                }
+              >
+                {toolMode === 'erase' ? 'Cancel erase' : 'Erase area'}
+              </button>
+            </div>
+            {toolMode === 'erase' ? (
+              <p className="hint">Drag a box over any old text or mark on the certificate to cover it.</p>
+            ) : null}
+          </>
         ) : (
           <>
             <Switch on={campusOn} onClick={toggleCampus} title="Campus illustration" sub="A faint sketch of the SIES campus along the bottom" />
