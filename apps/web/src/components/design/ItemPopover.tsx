@@ -11,6 +11,12 @@ import {
   type Item,
 } from '@siescoms/certificate';
 import { uploadFile } from '@/lib/api';
+import {
+  builtInDesignColors,
+  extractMainColors,
+  paperColorAround,
+  renderBackground,
+} from '@/lib/pdfBackground';
 import { useApp } from '@/lib/store';
 import { ImageStudio } from './ImageStudio';
 
@@ -31,12 +37,47 @@ export function ItemPopover({ item: it }: { item: Item }) {
   const { updItem, updStyle, record, dup, remove } = useApp.getState();
   const fileRef = useRef<HTMLInputElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const colorRecRef = useRef<string | null>(null);
   const [imgBusy, setImgBusy] = useState(false);
   const [imgErr, setImgErr] = useState('');
   const [studioFile, setStudioFile] = useState<File | null>(null);
   const [moreTextOpts, setMoreTextOpts] = useState(false);
+  const [uploadSuggestions, setUploadSuggestions] = useState<string[]>([]);
   const { w: W, h: H } = design.page;
   const id = it.id;
+
+  const beginColorEdit = (key: string) => {
+    if (colorRecRef.current !== key) {
+      record();
+      colorRecRef.current = key;
+    }
+  };
+  const endColorEdit = () => {
+    colorRecRef.current = null;
+  };
+
+  useEffect(() => {
+    if (design.templateId !== 'upload' || !design.background) {
+      setUploadSuggestions([]);
+      return;
+    }
+    if (it.kind !== 'field' && it.kind !== 'patch') return;
+    let live = true;
+    renderBackground(design.background)
+      .then((r) => {
+        if (!live) return;
+        const paper = paperColorAround(r.canvas, design.page, { x: it.x, y: it.y, w: it.w, h: it.h });
+        const main = extractMainColors(r.canvas, 8, paper);
+        const unique = [...new Set([paper, ...main].map((c) => c.toUpperCase()))];
+        setUploadSuggestions(unique);
+      })
+      .catch(() => {
+        if (live) setUploadSuggestions([]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [design.templateId, design.background, design.page, it.kind, it.x, it.y, it.w, it.h]);
 
   // Close the popover on clicking anywhere outside of it (clicking and not dragging)
   useEffect(() => {
@@ -135,7 +176,7 @@ export function ItemPopover({ item: it }: { item: Item }) {
         : null;
     if (it.kind === 'field') {
       if (!rec) {
-        updItem(id, { style: { ...it.style, color: c } } as Partial<Item>, false);
+        updStyle(id, { color: c }, false);
       } else {
         updStyle(id, { color: c });
       }
@@ -211,7 +252,14 @@ export function ItemPopover({ item: it }: { item: Item }) {
   const pal = [
     ...new Set([L.ink, L.color, '#2954A8', '#FB8D31', '#B08D57', '#1F1D1A', '#FFFFFF']),
   ];
+  const rawSuggestions =
+    design.templateId === 'upload' && design.background
+      ? uploadSuggestions
+      : builtInDesignColors(design);
+  const bgSwatches = rawSuggestions.filter((c) => c.toUpperCase() !== '#FFFFFF');
+  const patchSwatches = [...new Set([...rawSuggestions, '#FFFFFF'].map((c) => c.toUpperCase()))];
   const cur = colorOf(it).toLowerCase();
+  const curBg = it.kind === 'field' ? (it.style.bgColor || '').toUpperCase() : '';
   const hasColor = ['field', 'shape', 'line', 'patch'].includes(it.kind);
   const hasOpacity = ['shape', 'image', 'patch'].includes(it.kind);
   const opacity = Math.round(((it as { opacity?: number }).opacity ?? 1) * 100);
@@ -558,25 +606,132 @@ export function ItemPopover({ item: it }: { item: Item }) {
       ) : null}
 
       {hasColor ? (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          {pal.map((c) => (
+        it.kind === 'patch' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--ink-2)' }}>Cover colour</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {patchSwatches.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Cover colour ${c}`}
+                  className={`swatch${cur === c.toLowerCase() ? ' on' : ''}`}
+                  style={{ background: c }}
+                  onClick={() => setColor(c)}
+                />
+              ))}
+              <input
+                type="color"
+                className="color-input"
+                aria-label="Custom cover colour"
+                value={hex6(colorOf(it))}
+                onPointerDown={() => beginColorEdit('patch')}
+                onFocus={() => beginColorEdit('patch')}
+                onBlur={endColorEdit}
+                onChange={(e) => setColor(e.target.value.toUpperCase(), false)}
+              />
+            </div>
             <button
-              key={c}
               type="button"
-              aria-label={`Colour ${c}`}
-              className={`swatch${cur === c.toLowerCase() ? ' on' : ''}`}
-              style={{ background: c }}
-              onClick={() => setColor(c)}
+              className="btn btn-ghost btn-xs"
+              style={{ alignSelf: 'flex-start', height: 28, fontSize: 12, padding: '0 10px' }}
+              onClick={() =>
+                useApp.getState().set({
+                  eyedropper: { itemId: id, target: 'patchFill' },
+                  toolMode: 'idle',
+                  namePick: null,
+                })
+              }
+            >
+              Pick from certificate
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {it.kind === 'field' ? (
+              <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--ink-2)' }}>Text colour</span>
+            ) : null}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              {pal.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Colour ${c}`}
+                  className={`swatch${cur === c.toLowerCase() ? ' on' : ''}`}
+                  style={{ background: c }}
+                  onClick={() => setColor(c)}
+                />
+              ))}
+              <input
+                type="color"
+                className="color-input"
+                aria-label="Custom colour"
+                value={hex6(colorOf(it))}
+                onPointerDown={() => beginColorEdit('fg')}
+                onFocus={() => beginColorEdit('fg')}
+                onBlur={endColorEdit}
+                onChange={(e) => setColor(e.target.value.toUpperCase(), false)}
+              />
+            </div>
+          </div>
+        )
+      ) : null}
+
+      {it.kind === 'field' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--ink-2)' }}>Background</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className={`toggle-chip${!curBg ? ' on' : ''}`}
+              style={{ height: 26, padding: '0 9px', fontSize: 11 }}
+              onClick={() => updStyle(id, { bgColor: undefined })}
+            >
+              None
+            </button>
+            <button
+              type="button"
+              aria-label="Background White"
+              title="White"
+              className={`swatch${curBg === '#FFFFFF' ? ' on' : ''}`}
+              style={{ background: '#FFFFFF' }}
+              onClick={() => updStyle(id, { bgColor: '#FFFFFF' })}
             />
-          ))}
-          <input
-            type="color"
-            className="color-input"
-            aria-label="Custom colour"
-            value={hex6(colorOf(it))}
-            onFocus={record}
-            onChange={(e) => setColor(e.target.value.toUpperCase(), false)}
-          />
+            {bgSwatches.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={`Background ${c}`}
+                className={`swatch${curBg === c.toUpperCase() ? ' on' : ''}`}
+                style={{ background: c }}
+                onClick={() => updStyle(id, { bgColor: c })}
+              />
+            ))}
+            <input
+              type="color"
+              className="color-input"
+              aria-label="Custom background colour"
+              value={hex6(it.style.bgColor || '#FFFFFF')}
+              onPointerDown={() => beginColorEdit('bg')}
+              onFocus={() => beginColorEdit('bg')}
+              onBlur={endColorEdit}
+              onChange={(e) => updStyle(id, { bgColor: e.target.value.toUpperCase() }, false)}
+            />
+          </div>
+          <button
+            type="button"
+            className="btn btn-ghost btn-xs"
+            style={{ alignSelf: 'flex-start', height: 28, fontSize: 12, padding: '0 10px' }}
+            onClick={() =>
+              useApp.getState().set({
+                eyedropper: { itemId: id, target: 'bgColor' },
+                toolMode: 'idle',
+                namePick: null,
+              })
+            }
+          >
+            Pick from certificate
+          </button>
         </div>
       ) : null}
 

@@ -1,6 +1,7 @@
 export * from './fonts';
 export * from './model';
 export * from './metrics';
+export * from './nameMatch';
 export * from './templates';
 export * from './values';
 export * from './Certificate';

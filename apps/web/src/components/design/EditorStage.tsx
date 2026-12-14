@@ -17,6 +17,8 @@ import {
   type Item,
 } from '@siescoms/certificate';
 import { EMPTY_SNAP, useApp } from '@/lib/store';
+import { renderBackground, paperColorAround, textColorInBox, sampleCanvasColor, sampleBuiltInColorAt } from '@/lib/pdfBackground';
+import { ocrRegion } from '@/lib/ocr';
 import { CertView } from '../common';
 import { ItemPopover } from './ItemPopover';
 import { SnapGuides } from './SnapGuides';
@@ -69,8 +71,16 @@ function useEditorKeys() {
         return;
       }
 
-      // Clear selection
+      // Clear selection / active tool
       if (e.key === 'Escape') {
+        if (s.eyedropper) {
+          s.set({ eyedropper: null });
+          return;
+        }
+        if (s.toolMode !== 'idle' || s.namePick) {
+          s.set({ toolMode: 'idle', namePick: null });
+          return;
+        }
         s.select([]);
         return;
       }
@@ -174,6 +184,9 @@ export function EditorStage() {
   const multiMode = useApp((s) => s.multiMode);
   const clean = useApp((s) => s.clean);
   const longName = useApp((s) => s.longName);
+  const toolMode = useApp((s) => s.toolMode);
+  const namePick = useApp((s) => s.namePick);
+  const eyedropper = useApp((s) => s.eyedropper);
   const pastN = useApp((s) => s.past.length);
   const futureN = useApp((s) => s.future.length);
   const notice = useApp((s) => s.notice);
@@ -181,8 +194,9 @@ export function EditorStage() {
   const ref = useRef<HTMLDivElement>(null);
   const [, force] = useState(0);
 
-  // Marquee state
+  // Marquee / tool drag box state
   const [marquee, setMarquee] = useState<Box | null>(null);
+  const [toolBox, setToolBox] = useState<Box | null>(null);
 
   useEditorKeys();
 
@@ -191,8 +205,9 @@ export function EditorStage() {
   const hasName = items.some((i) => i.kind === 'field' && i.type === 'recipient_name');
   const selItem = selIds.length === 1 ? items.find((i) => i.id === selIds[0]) || null : null;
   const sample = items.find((i) => i.kind === 'field' && i.sample);
-  const hiBox =
-    !hasName && !clean
+  const hiBox = namePick
+    ? namePick.box
+    : !hasName && !clean
       ? sample
         ? { x: sample.x, y: sample.y, w: sample.w, h: sample.h }
         : design.detected
@@ -396,6 +411,135 @@ export function EditorStage() {
     const s = useApp.getState();
     if (s.clean || !ref.current) return;
 
+    if (s.eyedropper) {
+      e.preventDefault();
+      e.stopPropagation();
+      const pick = s.eyedropper;
+      const rect = ref.current.getBoundingClientRect();
+      const k = page.w / rect.width;
+      const px = clamp((e.clientX - rect.left) * k, 0, page.w);
+      const py = clamp((e.clientY - rect.top) * k, 0, page.h);
+
+      const applyPicked = (hex: string) => {
+        const cur = useApp.getState();
+        if (pick.target === 'bgColor') {
+          cur.updStyle(pick.itemId, { bgColor: hex });
+        } else {
+          cur.updItem(pick.itemId, { fill: hex });
+        }
+        cur.set({ eyedropper: null });
+        cur.select([pick.itemId]);
+      };
+
+      if (s.design.background) {
+        renderBackground(s.design.background)
+          .then((r) => applyPicked(sampleCanvasColor(r.canvas, page, px, py)))
+          .catch(() => useApp.getState().set({ eyedropper: null }));
+      } else {
+        applyPicked(sampleBuiltInColorAt(s.design, px, py));
+      }
+      return;
+    }
+
+    if (s.toolMode === 'select-name' || s.toolMode === 'erase') {
+      const mode = s.toolMode;
+      e.preventDefault();
+      const rect = ref.current.getBoundingClientRect();
+      const k = page.w / rect.width;
+      const sx = clamp((e.clientX - rect.left) * k, 0, page.w);
+      const sy = clamp((e.clientY - rect.top) * k, 0, page.h);
+      let latestBox: Box = { x: sx, y: sy, w: 0, h: 0 };
+
+      const onToolMv = (ev: PointerEvent) => {
+        const curX = clamp((ev.clientX - rect.left) * k, 0, page.w);
+        const curY = clamp((ev.clientY - rect.top) * k, 0, page.h);
+        latestBox = {
+          x: Math.min(sx, curX),
+          y: Math.min(sy, curY),
+          w: Math.abs(curX - sx),
+          h: Math.abs(curY - sy),
+        };
+        setToolBox(latestBox);
+      };
+
+      const onToolUp = async () => {
+        window.removeEventListener('pointermove', onToolMv);
+        window.removeEventListener('pointerup', onToolUp);
+        window.removeEventListener('pointercancel', onToolUp);
+        setToolBox(null);
+        const minW = mode === 'erase' ? 4 : 8;
+        const minH = mode === 'erase' ? 4 : 6;
+        if (latestBox.w < minW || latestBox.h < minH) return;
+
+        const box = {
+          x: Math.round(latestBox.x),
+          y: Math.round(latestBox.y),
+          w: Math.round(latestBox.w),
+          h: Math.round(latestBox.h),
+        };
+        const bg = s.design.background;
+
+        if (mode === 'erase') {
+          let paperColor = '#FFFFFF';
+          if (bg) {
+            try {
+              const r = await renderBackground(bg);
+              paperColor = paperColorAround(r.canvas, page, box);
+            } catch { /* fall back to white */ }
+          }
+          useApp.getState().addPatch(box, paperColor);
+          return;
+        }
+
+        s.set({
+          toolMode: 'idle',
+          namePick: {
+            box,
+            text: '',
+            textDirty: false,
+            ocrBusy: !!bg,
+            paperColor: '#FFFFFF',
+            textColor: '#1F1D1A',
+          },
+        });
+        if (!bg) return;
+        renderBackground(bg)
+          .then(async (r) => {
+            const paperColor = paperColorAround(r.canvas, page, box);
+            const textColor = textColorInBox(r.canvas, page, box, paperColor);
+            useApp.setState((cur) =>
+              cur.namePick && cur.namePick.box === box
+                ? { namePick: { ...cur.namePick, paperColor, textColor } }
+                : {},
+            );
+            const text = await ocrRegion(r.canvas, page, box);
+            useApp.setState((cur) =>
+              cur.namePick && cur.namePick.box === box
+                ? {
+                    namePick: {
+                      ...cur.namePick,
+                      text: cur.namePick.textDirty ? cur.namePick.text : text || cur.namePick.text,
+                      ocrBusy: false,
+                    },
+                  }
+                : {},
+            );
+          })
+          .catch(() => {
+            useApp.setState((cur) =>
+              cur.namePick && cur.namePick.box === box
+                ? { namePick: { ...cur.namePick, ocrBusy: false } }
+                : {},
+            );
+          });
+      };
+
+      window.addEventListener('pointermove', onToolMv);
+      window.addEventListener('pointerup', onToolUp);
+      window.addEventListener('pointercancel', onToolUp);
+      return;
+    }
+
     // Touch devices scroll instead of marquee
     if (e.pointerType === 'touch') {
       if (s.selIds.length > 0 && !s.multiMode) {
@@ -484,6 +628,10 @@ export function EditorStage() {
       const dist = Math.hypot(ev.clientX - sx, ev.clientY - sy);
       if (dist < 5) {
         const s = useApp.getState();
+        if (s.eyedropper) {
+          s.set({ eyedropper: null });
+          return;
+        }
         if (s.selIds.length > 0 && !s.multiMode) {
           s.select([]);
         }
@@ -534,6 +682,25 @@ export function EditorStage() {
           >
             Select several
           </button>
+          {design.templateId === 'upload' && !clean ? (
+            <button
+              type="button"
+              className={`toggle-chip${toolMode === 'erase' ? ' on' : ''}`}
+              style={{ height: 34 }}
+              onClick={() =>
+                set({
+                  toolMode: toolMode === 'erase' ? 'idle' : 'erase',
+                  namePick: null,
+                  sel: null,
+                  selIds: [],
+                  clean: false,
+                })
+              }
+              title="Drag a box over old text to cover it"
+            >
+              {toolMode === 'erase' ? 'Cancel erase' : 'Erase area'}
+            </button>
+          ) : null}
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <button type="button" className="btn btn-ghost btn-top" onClick={() => go(1)}>
@@ -556,11 +723,12 @@ export function EditorStage() {
       <div
         className="editor"
         ref={ref}
+        style={{ cursor: toolMode !== 'idle' || eyedropper ? 'crosshair' : undefined }}
         onPointerDown={onCanvasDown}
         onContextMenu={(e) => handleContextMenu(e, null)}
       >
         <CertView design={design} values={sampleValues(design, longName)}>
-          {!clean
+          {!clean && toolMode === 'idle' && !eyedropper
             ? items.map((it) => {
                 if (it.hidden) return null;
 
@@ -650,23 +818,26 @@ export function EditorStage() {
               );
             })()}
 
-          {/* Marquee Selection Rectangle */}
-          {marquee && (
-            <div
-              className="marquee-box"
-              style={{
-                position: 'absolute',
-                left: pct(marquee.x, page.w),
-                top: pct(marquee.y, page.h),
-                width: pct(marquee.w, page.w),
-                height: pct(marquee.h, page.h),
-                border: '1px dashed #2563eb',
-                background: 'rgba(37, 99, 235, 0.08)',
-                pointerEvents: 'none',
-                zIndex: 10,
-              }}
-            />
-          )}
+          {/* Marquee / Tool Selection Rectangle */}
+          {(marquee || toolBox) && (() => {
+            const box = (toolBox || marquee)!;
+            return (
+              <div
+                className="marquee-box"
+                style={{
+                  position: 'absolute',
+                  left: pct(box.x, page.w),
+                  top: pct(box.y, page.h),
+                  width: pct(box.w, page.w),
+                  height: pct(box.h, page.h),
+                  border: '1.5px dashed #2563eb',
+                  background: 'rgba(37, 99, 235, 0.1)',
+                  pointerEvents: 'none',
+                  zIndex: 10,
+                }}
+              />
+            );
+          })()}
 
           {hiBox ? (
             <div
@@ -683,7 +854,7 @@ export function EditorStage() {
           <SnapGuides page={page} />
 
           <AnimatePresence>
-            {selItem && !clean && !selItem.locked && selIds.length === 1 ? (
+            {selItem && !clean && toolMode === 'idle' && !eyedropper && !selItem.locked && selIds.length === 1 ? (
               <ItemPopover key={selItem.id} item={selItem} />
             ) : null}
           </AnimatePresence>
@@ -693,7 +864,13 @@ export function EditorStage() {
         <span>
           {clean
             ? 'Preview: this is how the printed certificate will look.'
-            : 'Arrow keys nudge · Hold Ctrl to move without snapping · Hold Alt to see distances · Ctrl+Z undoes'}
+            : eyedropper
+              ? 'Click anywhere on the certificate to pick a colour · Press Esc to cancel'
+              : toolMode === 'select-name'
+                ? 'Drag a box over the old name on the certificate · Press Esc to cancel'
+                : toolMode === 'erase'
+                  ? 'Drag a box over any old text to cover it · Press Esc to cancel'
+                  : 'Arrow keys nudge · Hold Ctrl to move without snapping · Hold Alt to see distances · Ctrl+Z undoes'}
         </span>
         {!clean && (
           <button

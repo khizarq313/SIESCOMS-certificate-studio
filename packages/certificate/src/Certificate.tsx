@@ -86,6 +86,7 @@ export function CertItem({ it, values, page, resolveSrc }: { it: Item; values: V
         display: 'flex',
         alignItems: isWrap ? 'flex-start' : 'center',
         justifyContent: al === 'left' ? 'flex-start' : al === 'right' ? 'flex-end' : 'center',
+        backgroundColor: it.style.bgColor || undefined,
       });
       return <div style={box} data-item={it.id}><FieldText it={it} text={fieldText(it, values)} page={page} /></div>;
     }

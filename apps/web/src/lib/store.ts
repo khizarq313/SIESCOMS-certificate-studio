@@ -2,6 +2,7 @@
 'use client';
 import { create } from 'zustand';
 import {
+  DEFAULT_SIGNATORY_NAME, DEFAULT_SIGNATORY_TITLE, migrateDefaultSignatory,
   campusItem, designFromTemplate, freeKey, letteringFor, makeField, makePatch, newId, templateById,
   type ColumnMap, type Design, type FieldItem, type Item, type Row, type TextStyle,
   type Guide, type GapMark,
@@ -26,6 +27,22 @@ export interface ManualPerson {
   id: string;
   values: Record<string, string>;
   email: string;
+}
+
+export interface NamePickState {
+  box: { x: number; y: number; w: number; h: number };
+  text: string;
+  textDirty: boolean;
+  ocrBusy: boolean;
+  paperColor: string;
+  textColor: string;
+}
+
+export interface ReplaceNameOpts {
+  paperColor?: string;
+  textColor?: string;
+  box?: { x: number; y: number; w: number; h: number; fontSize?: number };
+  sampleText?: string;
 }
 
 export interface RunState {
@@ -60,6 +77,9 @@ interface State {
   longName: boolean;
   triedLong: boolean;
   layersOpen: boolean;
+  toolMode: 'idle' | 'select-name' | 'erase';
+  namePick: NamePickState | null;
+  eyedropper: null | { itemId: string; target: 'bgColor' | 'patchFill' };
   saveState: 'idle' | 'saving' | 'saved' | 'error';
   past: Design[];
   future: Design[];
@@ -104,7 +124,7 @@ interface Actions {
   undo: () => void;
   redo: () => void;
   updItem: (id: string, p: Partial<Item>, record?: boolean) => void;
-  updStyle: (id: string, p: Partial<TextStyle>) => void;
+  updStyle: (id: string, p: Partial<TextStyle>, record?: boolean) => void;
   select: (ids: string[]) => void;
   remove: (id: string) => void;
   removeMany: (ids: string[]) => void;
@@ -126,10 +146,11 @@ interface Actions {
   moveLayer: (id: string, toIndex: number) => void;
   nudgeSelection: (dx: number, dy: number) => void;
   addItems: (items: Item[]) => void;
+  addPatch: (box: { x: number; y: number; w: number; h: number }, fill: string) => void;
   useTemplate: (id: string, campus: boolean, name?: string) => void;
   useUpload: (info: UploadInfo, pageIndex: number, name: string) => void;
   loadSaved: (id: string, design: Design) => void;
-  replaceSampleName: (paperColor?: string) => void;
+  replaceSampleName: (opts?: string | ReplaceNameOpts) => void;
   toggleCampus: () => void;
   addManualPerson: () => void;
   removeManualPerson: (id: string) => void;
@@ -140,23 +161,30 @@ interface Actions {
 const DEFAULT_DESIGN = designFromTemplate('classic', false, 'Tech Symposium — Participation');
 const HISTORY = 120;
 
+function insertBelowFields(items: Item[], patch: Item): Item[] {
+  const firstField = items.findIndex((i) => i.kind === 'field');
+  if (firstField === -1) return [...items, patch];
+  return [...items.slice(0, firstField), patch, ...items.slice(firstField)];
+}
+
 export const useApp = create<State & Actions>()((set, get) => ({
   step: 1, maxStep: 1,
   srcMode: 'tpl', tplPick: 'classic', campus: false,
   upload: { status: 'idle', pct: 0, phase: 'upload', fileName: '', error: '', info: null, pageIndex: 0 },
   designId: null, design: DEFAULT_DESIGN, selIds: [], sel: null, multiMode: false, clean: false, snap: EMPTY_SNAP, longName: false, triedLong: false, layersOpen: false,
+  toolMode: 'idle', namePick: null, eyedropper: null,
   saveState: 'idle', past: [], future: [],
   clipboard: null, ctx: null, helpOpen: false, notice: null,
   recipMode: 'single', manualPeople: [{ id: '1', values: {}, email: '' }], single: {}, singleEmail: '', rows: [], headers: [], map: {}, emailCol: '', prevIdx: 0, dataName: '', dataNote: '', listBusy: false, listError: '',
   delivery: 'download', fmt: 'zip', baseName: 'symposium_certificates', sender: 'system', smtp: { host: '', port: '587', user: '', pass: '' },
   smtpTest: null, smtpMsg: '',
   subject: 'Your certificate for {{event_name}}',
-  body: 'Dear {{recipient_name}},\n\nThank you for taking part in {{event_name}}. Your certificate is attached to this email.\n\nWarm regards,\nDr. Meera Iyer\nHead of Department',
+  body: `Dear {{recipient_name}},\n\nThank you for taking part in {{event_name}}. Your certificate is attached to this email.\n\nWarm regards,\n${DEFAULT_SIGNATORY_NAME}\n${DEFAULT_SIGNATORY_TITLE}`,
   run: null,
 
   set: (p) => set(p as never),
   select: (ids) => set({ selIds: ids, sel: ids.length === 1 ? ids[0] : null }),
-  go: (n) => set((s) => ({ step: n, maxStep: (Math.max(s.maxStep, n) as Step), sel: null, selIds: [], snap: EMPTY_SNAP, ctx: null, helpOpen: false })),
+  go: (n) => set((s) => ({ step: n, maxStep: (Math.max(s.maxStep, n) as Step), sel: null, selIds: [], snap: EMPTY_SNAP, ctx: null, helpOpen: false, toolMode: 'idle', namePick: null, eyedropper: null })),
   setSnap: (next) => {
     const cur = get().snap;
     if (JSON.stringify(cur) !== JSON.stringify(next)) {
@@ -173,7 +201,7 @@ export const useApp = create<State & Actions>()((set, get) => ({
   redo: () => set((s) => (s.future.length ? { design: s.future[s.future.length - 1], future: s.future.slice(0, -1), past: [...s.past, s.design], sel: null, selIds: [] } : {})),
 
   updItem: (id, p, record = true) => get().edit((d) => ({ ...d, items: d.items.map((i) => (i.id === id ? ({ ...i, ...p } as Item) : i)) }), record),
-  updStyle: (id, p) => get().edit((d) => ({ ...d, items: d.items.map((i) => (i.id === id && i.kind === 'field' ? { ...i, style: { ...i.style, ...p } } : i)) })),
+  updStyle: (id, p, record = true) => get().edit((d) => ({ ...d, items: d.items.map((i) => (i.id === id && i.kind === 'field' ? { ...i, style: { ...i.style, ...p } } : i)) }), record),
   remove: (id) => get().removeMany([id]),
   removeMany: (ids) => {
     const idSet = new Set(ids);
@@ -354,12 +382,23 @@ export const useApp = create<State & Actions>()((set, get) => ({
     const last = items[items.length - 1];
     get().select(last ? [last.id] : []);
   },
+  addPatch: (box, fill) => {
+    const { design } = get();
+    if (design.items.length >= 500) {
+      get().setNotice('Maximum 500 items per certificate');
+      return;
+    }
+    const patch = makePatch(Math.round(box.x), Math.round(box.y), Math.round(box.w), Math.round(box.h), fill || '#FFFFFF');
+    get().edit((d) => ({ ...d, items: insertBelowFields(d.items, patch) }));
+    set({ toolMode: 'idle', namePick: null });
+    get().select([patch.id]);
+  },
 
   useTemplate: (id, campus, name) => {
     const s = get();
     // Keep edits if the same template is picked again.
     if (s.design.templateId === id && s.design.items.some((i) => i.kind === 'image' && i.campus) === campus && s.designId) return;
-    set({ design: designFromTemplate(id, campus, name || s.design.name), designId: null, past: [], future: [], sel: null, selIds: [], longName: false, triedLong: false, clean: false, saveState: 'idle' });
+    set({ design: designFromTemplate(id, campus, name || s.design.name), designId: null, past: [], future: [], sel: null, selIds: [], longName: false, triedLong: false, clean: false, saveState: 'idle', toolMode: 'idle', namePick: null, eyedropper: null });
   },
   useUpload: (info, pageIndex, name) => {
     set({
@@ -368,15 +407,34 @@ export const useApp = create<State & Actions>()((set, get) => ({
         background: { fileKey: info.fileKey, fileType: info.fileType, pageIndex, pages: info.pages, fileName: info.fileName },
         detected: info.detected, items: [],
       },
-      designId: null, past: [], future: [], sel: null, selIds: [], longName: false, triedLong: false, clean: false, saveState: 'idle',
+      designId: null, past: [], future: [], sel: null, selIds: [], longName: false, triedLong: false, clean: false, saveState: 'idle', toolMode: 'idle', namePick: null, eyedropper: null,
     });
   },
-  loadSaved: (id, design) => set({ design, designId: id, past: [], future: [], sel: null, selIds: [], longName: false, triedLong: false, clean: false, saveState: 'saved', tplPick: design.templateId === 'upload' ? get().tplPick : design.templateId }),
+  loadSaved: (id, design) => {
+    const migrated = migrateDefaultSignatory(design);
+    set({
+      design: migrated,
+      designId: id,
+      past: [],
+      future: [],
+      sel: null,
+      selIds: [],
+      longName: false,
+      triedLong: false,
+      clean: false,
+      saveState: 'saved',
+      toolMode: 'idle',
+      namePick: null,
+      eyedropper: null,
+      tplPick: migrated.templateId === 'upload' ? get().tplPick : migrated.templateId,
+    });
+  },
 
-  replaceSampleName: (paperColor) => {
+  replaceSampleName: (arg) => {
     const { design } = get();
+    const opts: ReplaceNameOpts = typeof arg === 'string' ? { paperColor: arg } : arg || {};
     const L = letteringFor(design);
-    const smp = design.items.find((i): i is FieldItem => i.kind === 'field' && !!i.sample);
+    const smp = !opts.box ? design.items.find((i): i is FieldItem => i.kind === 'field' && !!i.sample) : undefined;
     if (smp) {
       // Built-in design: the sample text becomes the recipient-name field, keeping its lettering.
       const cx = smp.x + smp.w / 2;
@@ -385,19 +443,34 @@ export const useApp = create<State & Actions>()((set, get) => ({
         x: Math.round(cx - 210), w: 420, y: smp.y - 4, h: Math.max(smp.h + 8, 50), style: { ...smp.style, autoShrink: true, minFontSize: 12 },
       };
       get().edit((d) => ({ ...d, items: d.items.map((i) => (i.id === smp.id ? rec : i)) }));
+      set({ toolMode: 'idle', namePick: null });
       get().select([rec.id]);
       return;
     }
-    const det = design.detected;
-    if (!det) return;
-    // Uploaded certificate: cover the printed name, then put the recipient name there.
-    const patch = makePatch(det.x, det.y, det.w, det.h, paperColor || '#FFFFFF');
+    const target = opts.box ?? design.detected;
+    if (!target) return;
+    // Uploaded certificate: cover the printed name (below all text fields), then put the recipient name centred on the same box.
+    const patch = makePatch(Math.round(target.x), Math.round(target.y), Math.round(target.w), Math.round(target.h), opts.paperColor || '#FFFFFF');
     const rec = makeField('recipient_name', 0, 0, L) as FieldItem;
-    const size = Math.round(Math.max(16, Math.min(60, det.fontSize * 1.1)));
-    const w = Math.max(det.w + 80, Math.min(design.page.w * 0.7, 520));
-    Object.assign(rec, { x: Math.round(det.x + det.w / 2 - w / 2), y: Math.round(det.y + det.h / 2 - size * 0.75), w: Math.round(w), h: Math.round(size * 1.5) });
-    rec.style = { ...rec.style, fontSize: size };
-    get().edit((d) => ({ ...d, items: [...d.items, patch, rec] }));
+    const size = target.fontSize != null
+      ? Math.round(Math.max(14, Math.min(72, target.fontSize * 1.1)))
+      : Math.round(Math.max(12, Math.min(72, target.h * 0.72)));
+    const w = Math.round(Math.max(target.w + 80, Math.min(design.page.w * 0.7, 520)));
+    const h = Math.round(Math.max(target.h, size * 1.4));
+    Object.assign(rec, {
+      x: Math.round(target.x + target.w / 2 - w / 2),
+      y: Math.round(target.y + target.h / 2 - h / 2),
+      w,
+      h,
+      sampleValue: opts.sampleText?.trim() || rec.sampleValue,
+    });
+    rec.style = {
+      ...rec.style,
+      fontSize: size,
+      color: opts.textColor || rec.style.color,
+    };
+    get().edit((d) => ({ ...d, items: [...insertBelowFields(d.items, patch), rec] }));
+    set({ toolMode: 'idle', namePick: null });
     get().select([rec.id]);
   },
   toggleCampus: () => {
